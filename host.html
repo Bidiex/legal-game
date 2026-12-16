@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Legal Game — Host</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F7F4EF">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-topbar">
+      <div class="brand"><span class="brand-mark">⚖️</span> Host</div>
+      <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">—</span></span>
+    </header>
+
+    <!-- Login -->
+    <section id="login" class="game-card" hidden>
+      <div class="round-header">
+        <div class="big-emoji">🔐</div>
+        <h1 class="round-title">Panel del host</h1>
+        <p class="round-sub">Ingresa el PIN para controlar las rondas.</p>
+      </div>
+      <form id="login-form" class="flex flex-col gap-md">
+        <input id="pin" class="form-input" type="password" placeholder="PIN" autocomplete="current-password" required>
+        <div id="login-fb" class="feedback feedback-error"></div>
+        <button class="btn btn-primary btn-lg w-full" type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Panel -->
+    <section id="panel" class="game-card" hidden>
+      <div class="stat-row">
+        <div class="stat"><div class="stat-value" id="s-round">—</div><div class="stat-label">Ronda</div></div>
+        <div class="stat"><div class="stat-value" id="s-votes">0</div><div class="stat-label">Votos</div></div>
+        <div class="stat"><div class="stat-value" id="s-people">0</div><div class="stat-label">Personas</div></div>
+      </div>
+      <div class="host-actions">
+        <button id="btn-new" class="btn btn-primary btn-lg">▶ Nueva ronda</button>
+        <button id="btn-toggle" class="btn btn-secondary">Cerrar votación</button>
+        <button id="btn-reset" class="btn btn-danger">Reiniciar juego</button>
+      </div>
+      <div id="panel-fb" class="feedback feedback-error"></div>
+      <h2 class="section-title">Resultados en vivo</h2>
+      <div id="results" class="results"></div>
+      <p id="no-round" class="text-center text-muted">Aún no hay rondas. Lee la primera pregunta y pulsa Nueva ronda.</p>
+    </section>
+
+    <section id="share" class="game-card" hidden>
+      <h2 class="section-title">Enlace para jugadores</h2>
+      <div class="share-box">
+        <input id="share-url" class="form-input" readonly>
+        <button id="btn-copy" class="btn btn-secondary">Copiar</button>
+      </div>
+    </section>
+
+    <section id="people-card" class="game-card" hidden>
+      <h2 class="section-title">Personas a votar</h2>
+      <p class="round-sub">Una por línea, en el orden en que deben aparecer.</p>
+      <textarea id="people" class="form-textarea" rows="10" placeholder="Ana&#10;Carlos&#10;…"></textarea>
+      <div id="people-fb" class="feedback"></div>
+      <button id="btn-people" class="btn btn-primary w-full">Guardar lista</button>
+    </section>
+  </main>
+  <script type="module" src="/js/host.js"></script>
+</body>
+</html>

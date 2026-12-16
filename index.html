@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Legal Game</title>
+  <meta name="description" content="Escucha la pregunta y vota en vivo.">
+  <meta name="theme-color" content="#F7F4EF">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-topbar">
+      <div class="brand"><span class="brand-mark">⚖️</span> Legal Game</div>
+      <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">Conectando</span></span>
+    </header>
+
+    <section id="view" class="game-card">
+      <div class="round-header">
+        <div class="big-emoji">⏳</div>
+        <h1 class="round-title">Cargando…</h1>
+      </div>
+    </section>
+
+    <p class="footer-note">Las preguntas se leen en voz alta. Aquí solo votas.</p>
+  </main>
+  <script type="module" src="/js/player.js"></script>
+</body>
+</html>
