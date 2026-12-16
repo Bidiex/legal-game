@@ -171,6 +171,20 @@ begin
   end loop;
 end $$;
 
+-- ── Personas a votar ──────────────────────────
+insert into public.lg_people (name, sort) values
+  ('Silenia Camargo',   1),
+  ('Angélica Gomez',    2),
+  ('Camila Saumeth',    3),
+  ('Kelly Gomez',       4),
+  ('Santiago Gomez',    5),
+  ('Margarita Ulloque', 6),
+  ('Nayeth Fayad',      7),
+  ('Mayerlis Sierra',   8),
+  ('Sara Zubieta',      9),
+  ('Jorge Navarro',    10)
+on conflict (name) do update set sort = excluded.sort, active = true;
+
 -- ── PIN del host ──────────────────────────────
 -- Cambia 'CAMBIA-ESTE-PIN' por tu PIN antes de ejecutar (o ejecuta solo esta línea luego para cambiarlo).
 insert into public.lg_config (id, admin_pin_hash)
