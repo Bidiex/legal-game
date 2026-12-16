@@ -13,60 +13,162 @@
   <link rel="stylesheet" href="/css/game.css">
 </head>
 <body>
+  <div class="bg-deco" aria-hidden="true"><span>⚖️</span><span>🎙️</span><span>📜</span><span>🔨</span><span>⭐</span><span>🏛️</span></div>
   <main class="game-shell">
     <header class="game-topbar">
-      <div class="brand"><span class="brand-mark">⚖️</span> Host</div>
-      <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">—</span></span>
+      <div class="brand"><span class="brand-mark">⚖️</span><span class="brand-text">Host</span></div>
+      <div class="topbar-right">
+        <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">—</span></span>
+        <button id="sound" class="icon-btn" type="button" aria-label="Silenciar">🔊</button>
+        <button id="logout" class="icon-btn" type="button" aria-label="Terminar juego y salir" title="Terminar juego y salir" hidden>⏻</button>
+      </div>
     </header>
 
-    <!-- Login -->
-    <section id="login" class="game-card" hidden>
+    <!-- Login con PIN de 6 dígitos -->
+    <section id="login" class="game-card login-card" hidden>
       <div class="round-header">
-        <div class="big-emoji">🔐</div>
+        <div class="lock" id="lock" aria-hidden="true">🔒</div>
         <h1 class="round-title">Panel del host</h1>
-        <p class="round-sub">Ingresa el PIN para controlar las rondas.</p>
+        <p class="round-sub">Ingresa tu PIN de 6 dígitos</p>
       </div>
-      <form id="login-form" class="flex flex-col gap-md">
-        <input id="pin" class="form-input" type="password" placeholder="PIN" autocomplete="current-password" required>
-        <div id="login-fb" class="feedback feedback-error"></div>
-        <button class="btn btn-primary btn-lg w-full" type="submit">Entrar</button>
+      <form id="login-form" class="pin-form" autocomplete="off">
+        <label class="pin" id="pin-wrap">
+          <input id="pin" class="pin-input" type="text" inputmode="numeric" pattern="[0-9]*"
+                 maxlength="6" autocomplete="one-time-code" aria-label="PIN de 6 dígitos">
+          <span class="pin-box"></span><span class="pin-box"></span><span class="pin-box"></span>
+          <span class="pin-box"></span><span class="pin-box"></span><span class="pin-box"></span>
+        </label>
+        <button id="pin-eye" class="pin-eye" type="button" aria-pressed="false">👁️ Mostrar</button>
+        <p id="login-fb" class="pin-msg" aria-live="polite">Se verifica solo al completar los 6 dígitos</p>
       </form>
     </section>
 
-    <!-- Panel -->
+    <!-- Estado de la ronda -->
     <section id="panel" class="game-card" hidden>
+      <div class="host-hero" id="hero">
+        <div class="hero-kicker" id="hero-kicker">Sin rondas</div>
+        <div class="timer timer-xl" id="hero-timer" hidden>
+          <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-track" cx="22" cy="22" r="19"/><circle class="timer-bar" cx="22" cy="22" r="19" pathLength="100"/></svg>
+          <span class="timer-num">0</span>
+        </div>
+        <div class="hero-title" id="hero-title">¿Listos?</div>
+        <div class="hero-sub" id="hero-sub">Lee la primera pregunta y empieza la ronda 1.</div>
+        <button id="btn-extend" class="btn btn-ghost btn-extend" type="button" hidden>⏱️ +15 s</button>
+      </div>
       <div class="stat-row">
         <div class="stat"><div class="stat-value" id="s-round">—</div><div class="stat-label">Ronda</div></div>
         <div class="stat"><div class="stat-value" id="s-votes">0</div><div class="stat-label">Votos</div></div>
         <div class="stat"><div class="stat-value" id="s-people">0</div><div class="stat-label">Personas</div></div>
       </div>
       <div class="host-actions">
-        <button id="btn-new" class="btn btn-primary btn-lg">▶ Nueva ronda</button>
-        <button id="btn-toggle" class="btn btn-secondary">Cerrar votación</button>
-        <button id="btn-reset" class="btn btn-danger">Reiniciar juego</button>
+        <button id="btn-new" class="btn btn-primary btn-lg" type="button">▶ Nueva ronda <kbd>N</kbd></button>
+        <button id="btn-toggle" class="btn btn-secondary" type="button">Cerrar votación <kbd>C</kbd></button>
+        <button id="btn-projector" class="btn btn-ghost" type="button">📺 Proyector <kbd>P</kbd></button>
       </div>
-      <div id="panel-fb" class="feedback feedback-error"></div>
+      <div class="timer-config">
+        <div class="timer-config-head">
+          <span class="timer-config-title">⏱️ Tiempo para responder</span>
+          <span class="timer-config-hint">Se aplica a la próxima ronda</span>
+        </div>
+        <div class="chips" id="timer-chips" role="radiogroup" aria-label="Tiempo para responder">
+          <button type="button" class="chip" role="radio" data-s="0">Sin límite</button>
+          <button type="button" class="chip" role="radio" data-s="15">15 s</button>
+          <button type="button" class="chip" role="radio" data-s="30">30 s</button>
+          <button type="button" class="chip" role="radio" data-s="45">45 s</button>
+          <button type="button" class="chip" role="radio" data-s="60">60 s</button>
+          <button type="button" class="chip" role="radio" data-s="90">90 s</button>
+        </div>
+      </div>
+      <div id="winner" class="winner-banner" hidden></div>
       <h2 class="section-title">Resultados en vivo</h2>
       <div id="results" class="results"></div>
-      <p id="no-round" class="text-center text-muted">Aún no hay rondas. Lee la primera pregunta y pulsa Nueva ronda.</p>
+      <p id="no-round" class="empty-state">📊 Aquí verás los votos llegar en tiempo real.</p>
     </section>
 
     <section id="share" class="game-card" hidden>
-      <h2 class="section-title">Enlace para jugadores</h2>
-      <div class="share-box">
-        <input id="share-url" class="form-input" readonly>
-        <button id="btn-copy" class="btn btn-secondary">Copiar</button>
+      <h2 class="section-title">Invita a los jugadores</h2>
+      <div class="share-grid">
+        <canvas id="qr" class="qr" width="180" height="180" aria-label="Código QR del juego"></canvas>
+        <div class="share-side">
+          <p class="round-sub">Que escaneen el código o abran el enlace:</p>
+          <div class="share-box">
+            <input id="share-url" class="form-input" readonly>
+            <button id="btn-copy" class="btn btn-secondary" type="button">Copiar</button>
+          </div>
+        </div>
       </div>
     </section>
 
     <section id="people-card" class="game-card" hidden>
-      <h2 class="section-title">Personas a votar</h2>
+      <div class="section-head">
+        <h2 class="section-title">Personas a votar</h2>
+        <span id="people-count" class="badge badge-common">0</span>
+      </div>
       <p class="round-sub">Una por línea, en el orden en que deben aparecer.</p>
       <textarea id="people" class="form-textarea" rows="10" placeholder="Ana&#10;Carlos&#10;…"></textarea>
-      <div id="people-fb" class="feedback"></div>
-      <button id="btn-people" class="btn btn-primary w-full">Guardar lista</button>
+      <button id="btn-people" class="btn btn-primary w-full" type="button">Guardar lista</button>
     </section>
+
+    <section id="danger-card" class="game-card danger-zone" hidden>
+      <div>
+        <h2 class="section-title">Zona de peligro</h2>
+        <p class="round-sub">Borra todas las rondas y votos. La lista de personas se mantiene.</p>
+      </div>
+      <button id="btn-reset" class="btn btn-danger" type="button">Reiniciar juego</button>
+    </section>
+
+    <p class="footer-note kbd-only" id="shortcuts" hidden>Atajos: <kbd>N</kbd> nueva ronda · <kbd>C</kbd> cerrar/reabrir · <kbd>P</kbd> proyector · <kbd>Esc</kbd> salir del proyector</p>
   </main>
+
+  <!-- Confirmación de reinicio -->
+  <dialog id="reset-dialog" class="modal">
+    <form method="dialog" class="modal-body">
+      <div class="big-emoji">🧨</div>
+      <h2 class="round-title">¿Reiniciar el juego?</h2>
+      <p class="round-sub">Se borran todas las rondas y votos. No se puede deshacer.</p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn btn-ghost">Cancelar</button>
+        <button value="ok" class="btn btn-danger" id="reset-ok">Sí, reiniciar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Terminar el juego -->
+  <dialog id="end-dialog" class="modal">
+    <form method="dialog" class="modal-body">
+      <div class="big-emoji">👋</div>
+      <h2 class="round-title">¿Terminar el juego?</h2>
+      <p class="round-sub">Cierras tu sesión y los invitados pierden el acceso al instante. Cuando vuelvas a entrar con tu PIN, el juego se abre de nuevo.</p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn btn-ghost">Cancelar</button>
+        <button value="ok" class="btn btn-danger">Terminar y salir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modo proyector -->
+  <div id="projector" class="projector" hidden>
+    <button id="proj-close" class="icon-btn proj-close" type="button" aria-label="Cerrar proyector">✕</button>
+    <div class="proj-main">
+      <div class="proj-head">
+        <div class="hero-kicker" id="proj-kicker">Legal Game</div>
+        <div class="proj-title" id="proj-title">¿Listos?</div>
+        <div class="proj-total"><b id="proj-votes">0</b> <span id="proj-votes-label">votos</span></div>
+        <div class="timer timer-proj" id="proj-timer" hidden>
+          <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-track" cx="22" cy="22" r="19"/><circle class="timer-bar" cx="22" cy="22" r="19" pathLength="100"/></svg>
+          <span class="timer-num">0</span>
+        </div>
+      </div>
+      <div id="proj-winner" class="winner-banner winner-banner-lg" hidden></div>
+      <div id="proj-results" class="results results-lg"></div>
+    </div>
+    <aside class="proj-side">
+      <canvas id="proj-qr" class="qr" width="240" height="240"></canvas>
+      <div class="proj-url" id="proj-url"></div>
+      <div class="round-sub">Escanea para votar</div>
+    </aside>
+  </div>
+
   <script type="module" src="/js/host.js"></script>
 </body>
 </html>

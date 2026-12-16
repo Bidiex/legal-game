@@ -13,10 +13,14 @@
   <link rel="stylesheet" href="/css/game.css">
 </head>
 <body>
+  <div class="bg-deco" aria-hidden="true"><span>⚖️</span><span>🎙️</span><span>📜</span><span>🔨</span><span>⭐</span><span>🏛️</span></div>
   <main class="game-shell">
     <header class="game-topbar">
-      <div class="brand"><span class="brand-mark">⚖️</span> Legal Game</div>
-      <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">Conectando</span></span>
+      <div class="brand"><span class="brand-mark">⚖️</span><span class="brand-text">Legal Game</span></div>
+      <div class="topbar-right">
+        <span id="live" class="live-pill"><span class="live-dot"></span><span id="live-text">Conectando</span></span>
+        <button id="sound" class="icon-btn" type="button" aria-label="Silenciar">🔊</button>
+      </div>
     </header>
 
     <section id="view" class="game-card">
