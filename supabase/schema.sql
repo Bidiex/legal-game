@@ -334,3 +334,97 @@ grant execute on function public.lg_admin_reopen_round(text, int)       to anon,
 grant execute on function public.lg_admin_extend_round(text, int)       to anon, authenticated;
 grant execute on function public.lg_close_if_expired()                  to anon, authenticated;
 grant execute on function public.lg_vote(bigint, bigint, uuid)          to anon, authenticated;
+
+-- =============================================
+-- Participantes con foto (los crea el host uno a uno)
+-- La foto se guarda ya recortada y comprimida (JPEG ~256px) como data URL.
+-- photo_v sube cada vez que cambia la foto: los clientes solo descargan
+-- las fotos nuevas y el resto lo sacan de su caché.
+-- =============================================
+alter table public.lg_people add column if not exists photo   text;
+alter table public.lg_people add column if not exists photo_v int not null default 0;
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'lg_people_photo_chk') then
+    alter table public.lg_people add constraint lg_people_photo_chk check (
+      photo is null or (length(photo) <= 400000 and photo ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+    );
+  end if;
+end $$;
+
+drop function if exists public.lg_admin_set_people(text, text[]);
+
+-- Crea un participante. Si ya existió y fue quitado, lo recupera (conserva sus votos).
+create or replace function public.lg_admin_add_person(p_pin text, p_name text, p_photo text default null)
+returns public.lg_people language plpgsql security definer
+set search_path = public, extensions as $$
+declare n text := btrim(coalesce(p_name, '')); r lg_people;
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  if n = '' or length(n) > 60 then raise exception 'nombre_invalido'; end if;
+  if exists (select 1 from lg_people where lower(name) = lower(n) and active) then
+    raise exception 'nombre_repetido';
+  end if;
+  insert into lg_people (name, sort, active, photo, photo_v)
+    values (n, (select coalesce(max(sort), 0) + 1 from lg_people where active), true, p_photo, 1)
+    on conflict (name) do update
+      set active = true, sort = excluded.sort, photo = excluded.photo, photo_v = lg_people.photo_v + 1
+    returning * into r;
+  return r;
+end $$;
+
+-- Edita nombre y/o foto. p_photo null = deja la foto; p_clear_photo = la quita.
+create or replace function public.lg_admin_update_person(
+  p_pin text, p_id bigint, p_name text, p_photo text default null, p_clear_photo boolean default false)
+returns void language plpgsql security definer
+set search_path = public, extensions as $$
+declare n text := btrim(coalesce(p_name, ''));
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  if n = '' or length(n) > 60 then raise exception 'nombre_invalido'; end if;
+  if exists (select 1 from lg_people where lower(name) = lower(n) and id <> p_id) then
+    raise exception 'nombre_repetido';
+  end if;
+  update lg_people set
+    name    = n,
+    photo   = case when p_clear_photo then null when p_photo is not null then p_photo else photo end,
+    photo_v = case when p_clear_photo or p_photo is not null then photo_v + 1 else photo_v end
+  where id = p_id and active;
+  if not found then raise exception 'persona_invalida'; end if;
+end $$;
+
+-- Quita a un participante del juego (no se borra, para conservar los votos).
+create or replace function public.lg_admin_remove_person(p_pin text, p_id bigint)
+returns void language plpgsql security definer
+set search_path = public, extensions as $$
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  update lg_people set active = false where id = p_id;
+end $$;
+
+-- Mueve a un participante una posición arriba (-1) o abajo (+1).
+create or replace function public.lg_admin_move_person(p_pin text, p_id bigint, p_dir int)
+returns void language plpgsql security definer
+set search_path = public, extensions as $$
+declare me lg_people; other lg_people;
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  select * into me from lg_people where id = p_id and active;
+  if me.id is null then raise exception 'persona_invalida'; end if;
+  if p_dir < 0 then
+    select * into other from lg_people where active and (sort, id) < (me.sort, me.id) order by sort desc, id desc limit 1;
+  else
+    select * into other from lg_people where active and (sort, id) > (me.sort, me.id) order by sort, id limit 1;
+  end if;
+  if other.id is null then return; end if;
+  if other.sort = me.sort then
+    other.sort := me.sort + case when p_dir < 0 then -1 else 1 end;
+  end if;
+  update lg_people set sort = other.sort where id = me.id;
+  update lg_people set sort = me.sort    where id = other.id;
+end $$;
+
+grant execute on function public.lg_admin_add_person(text, text, text)                     to anon, authenticated;
+grant execute on function public.lg_admin_update_person(text, bigint, text, text, boolean) to anon, authenticated;
+grant execute on function public.lg_admin_remove_person(text, bigint)                      to anon, authenticated;
+grant execute on function public.lg_admin_move_person(text, bigint, int)                   to anon, authenticated;

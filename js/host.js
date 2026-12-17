@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import { supabase } from './supabase.js'
-import { fetchState, subscribe, renderResults, winners, rpcError, escapeHtml, syncClock, phaseOf, runCountdown, paintTimer } from './game.js'
+import { fetchState, subscribe, renderResults, winners, rpcError, escapeHtml, avatarHtml, syncClock, phaseOf, runCountdown, paintTimer } from './game.js'
 import { play, haptic, confetti, toast, animateNumber, pulseClass, mountSoundToggle, reduced } from './fx.js'
 
 const $ = id => document.getElementById(id)
@@ -8,7 +8,6 @@ const PIN_KEY = 'lg_host_pin'
 const PIN_LEN = 6
 let pin = sessionStorage.getItem(PIN_KEY)
 let state = null
-let peopleDirty = false
 let lastStatus = null
 let lastRoundId = null
 let lastVotes = 0
@@ -253,7 +252,7 @@ function render() {
   $('winner').hidden = !closed
   if (closed) $('winner').innerHTML = winnerHtml(top, total)
 
-  if (!peopleDirty) { $('people').value = people.map(p => p.name).join('\n'); updatePeopleCount() }
+  renderPeople(people)
 
   renderProjector(top, total)
 }
@@ -326,26 +325,167 @@ $('reset-dialog').addEventListener('close', () => {
   })
 })
 
-// ── Personas ──
-function parseNames() {
-  return [...new Set($('people').value.split('\n').map(s => s.trim()).filter(Boolean))]
+// ── Participantes: el host los crea uno a uno con nombre y foto ──
+let peopleKey = ''
+function renderPeople(people) {
+  const n = people.length
+  $('people-count').textContent = `${n} ${n === 1 ? 'participante' : 'participantes'}`
+  $('no-people').hidden = n > 0
+  const key = people.map(p => `${p.id}:${p.name}:${p.photo_v}:${!!p.photo}`).join('|')
+  if (key === peopleKey) return
+  peopleKey = key
+  $('people-list').innerHTML = people.map((p, i) => `
+    <li class="people-item" data-id="${p.id}" style="animation-delay:${reduced ? 0 : i * 30}ms">
+      ${avatarHtml(p)}
+      <span class="people-item-name">${escapeHtml(p.name)}${p.photo_v ? '' : '<small>Sin foto</small>'}</span>
+      <span class="people-item-actions">
+        <button class="icon-btn" type="button" data-act="up" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="icon-btn" type="button" data-act="down" aria-label="Bajar" ${i === n - 1 ? 'disabled' : ''}>↓</button>
+        <button class="icon-btn" type="button" data-act="edit" aria-label="Editar">✎</button>
+      </span>
+    </li>`).join('')
 }
-function updatePeopleCount() {
-  const n = parseNames().length
-  $('people-count').textContent = `${n} ${n === 1 ? 'persona' : 'personas'}`
-  $('btn-people').textContent = peopleDirty ? '💾 Guardar cambios' : 'Lista guardada ✓'
-  $('btn-people').classList.toggle('is-attention', peopleDirty)
-  $('btn-people').disabled = !peopleDirty
+
+$('people-list').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]')
+  if (!btn) return
+  const id = Number(btn.closest('.people-item').dataset.id)
+  const person = state?.people.find(p => p.id === id)
+  if (!person) return
+  if (btn.dataset.act === 'edit') return openPerson(person)
+  btn.disabled = true
+  try {
+    await call('lg_admin_move_person', { p_id: id, p_dir: btn.dataset.act === 'up' ? -1 : 1 })
+    play('tap')
+  } catch { /* ya mostrado */ }
+  await refresh()
+})
+
+// Recorta la foto al centro (cuadrada) y la reduce a 256 px en JPEG: pesa ~20 KB.
+const PHOTO_PX = 256
+async function processPhoto(file) {
+  if (!file.type.startsWith('image/')) throw new Error('no_imagen')
+  let src
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }) }
+  catch {
+    src = await new Promise((ok, ko) => {
+      const img = new Image()
+      img.onload = () => ok(img)
+      img.onerror = () => ko(new Error('no_imagen'))
+      img.src = URL.createObjectURL(file)
+    })
+  }
+  const w = src.width, h = src.height, side = Math.min(w, h)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = PHOTO_PX
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  // Un poco más arriba del centro: en retratos la cara suele estar en el tercio superior.
+  const sy = h > w ? Math.round((h - side) * 0.3) : Math.round((h - side) / 2)
+  ctx.drawImage(src, Math.round((w - side) / 2), sy, side, side, 0, 0, PHOTO_PX, PHOTO_PX)
+  src.close?.()
+  return canvas.toDataURL('image/jpeg', 0.82)
 }
-$('people').addEventListener('input', () => { peopleDirty = true; updatePeopleCount() })
-$('btn-people').addEventListener('click', e => withBusy(e.currentTarget, async () => {
-  const names = parseNames()
-  if (!names.length) { toast('La lista no puede quedar vacía', 'error'); throw new Error('empty') }
-  await call('lg_admin_set_people', { p_names: names })
-  peopleDirty = false
-  play('ok')
-  toast(`Lista guardada (${names.length} personas)`, 'success')
-}))
+
+let editing = null      // participante que se edita (null = nuevo)
+let draftPhoto = null   // data URL nueva elegida en el diálogo
+let clearPhoto = false
+
+function paintPreview(url) {
+  $('photo-preview').innerHTML = url
+    ? `<img src="${escapeHtml(url)}" alt="Foto del participante">`
+    : '<span class="photo-empty">📷<small>Elegir foto</small></span>'
+  $('photo-clear').hidden = !url
+}
+
+function openPerson(person = null) {
+  editing = person
+  draftPhoto = null
+  clearPhoto = false
+  $('person-title').textContent = person ? 'Editar participante' : 'Nuevo participante'
+  $('person-save').textContent = person ? 'Guardar' : 'Crear'
+  $('person-remove').hidden = !person
+  $('person-name').value = person?.name ?? ''
+  $('person-photo').value = ''
+  $('person-msg').textContent = person ? '' : 'Toca el círculo para tomar o elegir una foto'
+  $('person-msg').className = 'pin-msg'
+  paintPreview(person?.photo ?? null)
+  $('person-dialog').showModal()
+  if (!person) setTimeout(() => $('person-name').focus(), 50)
+}
+
+$('btn-add-person').addEventListener('click', () => openPerson())
+$('person-cancel').addEventListener('click', () => $('person-dialog').close())
+
+$('person-photo').addEventListener('change', async e => {
+  const file = e.target.files?.[0]
+  if (!file) return
+  $('photo-pick').classList.add('is-loading')
+  try {
+    draftPhoto = await processPhoto(file)
+    clearPhoto = false
+    paintPreview(draftPhoto)
+    pulseClass($('photo-preview'), 'is-pop')
+    $('person-msg').textContent = ''
+    play('tap')
+  } catch {
+    play('error')
+    $('person-msg').textContent = 'No se pudo leer esa imagen. Prueba con otra.'
+    $('person-msg').className = 'pin-msg is-error'
+  } finally {
+    $('photo-pick').classList.remove('is-loading')
+  }
+})
+
+$('photo-clear').addEventListener('click', () => {
+  draftPhoto = null
+  clearPhoto = !!editing?.photo
+  $('person-photo').value = ''
+  paintPreview(null)
+})
+
+$('person-form').addEventListener('submit', async e => {
+  e.preventDefault()
+  const name = $('person-name').value.trim().replace(/\s+/g, ' ')
+  if (!name) { pulseClass($('person-name'), 'is-shake'); $('person-name').focus(); return }
+  const save = $('person-save')
+  save.disabled = true
+  save.classList.add('is-busy')
+  try {
+    if (editing) {
+      await call('lg_admin_update_person', { p_id: editing.id, p_name: name, p_photo: draftPhoto, p_clear_photo: clearPhoto })
+      toast(`${name} actualizado(a) ✓`, 'success')
+    } else {
+      await call('lg_admin_add_person', { p_name: name, p_photo: draftPhoto })
+      toast(`${name} ya está en el juego 🎉`, 'success')
+    }
+    play('ok')
+    $('person-dialog').close()
+  } catch { /* ya mostrado */ } finally {
+    save.disabled = false
+    save.classList.remove('is-busy')
+  }
+  await refresh()
+})
+
+$('person-remove').addEventListener('click', async () => {
+  if (!editing) return
+  const btn = $('person-remove')
+  if (btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1'
+    btn.textContent = `¿Seguro? Toca otra vez para quitar a ${editing.name.split(' ')[0]}`
+    setTimeout(() => { btn.dataset.confirm = ''; btn.textContent = 'Quitar del juego' }, 3000)
+    return
+  }
+  btn.dataset.confirm = ''
+  btn.textContent = 'Quitar del juego'
+  try {
+    await call('lg_admin_remove_person', { p_id: editing.id })
+    toast(`${editing.name} salió del juego`, 'info')
+    $('person-dialog').close()
+  } catch { /* ya mostrado */ }
+  await refresh()
+})
 
 // ── Compartir: enlace + QR ──
 const playerUrl = location.origin + '/'
@@ -385,7 +525,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 // ── Atajos de teclado ──
 document.addEventListener('keydown', e => {
   if (!pin || e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.target.closest('input, textarea') || $('reset-dialog').open || $('end-dialog').open) return
+  if (e.target.closest('input, textarea') || document.querySelector('dialog[open]')) return
   const k = e.key.toLowerCase()
   if (k === 'n') { e.preventDefault(); newRound() }
   else if (k === 'c') { e.preventDefault(); toggleRound() }

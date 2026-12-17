@@ -5,7 +5,7 @@ el host abre una ronda y cada jugador vota desde su celular por una persona de l
 Los resultados se ven en vivo y cada ronda es independiente (no hay ranking acumulado).
 
 - `/` — pantalla del jugador (anónimo, 1 voto por dispositivo y ronda)
-- `/host` — panel del host (con PIN): abrir/cerrar rondas, editar la lista de personas, reiniciar
+- `/host` — panel del host (con PIN): abrir/cerrar rondas, crear participantes (nombre + foto), reiniciar
 
 ## Stack
 Vite + JS vanilla + Supabase (tablas `lg_*` dentro del proyecto de Album Corp) + Vercel.

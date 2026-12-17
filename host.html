@@ -101,18 +101,19 @@
 
     <section id="people-card" class="game-card" hidden>
       <div class="section-head">
-        <h2 class="section-title">Personas a votar</h2>
+        <h2 class="section-title">Participantes</h2>
         <span id="people-count" class="badge badge-common">0</span>
       </div>
-      <p class="round-sub">Una por línea, en el orden en que deben aparecer.</p>
-      <textarea id="people" class="form-textarea" rows="10" placeholder="Ana&#10;Carlos&#10;…"></textarea>
-      <button id="btn-people" class="btn btn-primary w-full" type="button">Guardar lista</button>
+      <p class="round-sub">Crea a cada participante con su nombre y su foto. Así aparecen en el celular de los jugadores.</p>
+      <ul id="people-list" class="people-list"></ul>
+      <p id="no-people" class="empty-state" hidden>👥 Todavía no hay participantes. Crea el primero.</p>
+      <button id="btn-add-person" class="btn btn-primary w-full" type="button">＋ Crear participante</button>
     </section>
 
     <section id="danger-card" class="game-card danger-zone" hidden>
       <div>
         <h2 class="section-title">Zona de peligro</h2>
-        <p class="round-sub">Borra todas las rondas y votos. La lista de personas se mantiene.</p>
+        <p class="round-sub">Borra todas las rondas y votos. Los participantes se mantienen.</p>
       </div>
       <button id="btn-reset" class="btn btn-danger" type="button">Reiniciar juego</button>
     </section>
@@ -130,6 +131,26 @@
         <button value="cancel" class="btn btn-ghost">Cancelar</button>
         <button value="ok" class="btn btn-danger" id="reset-ok">Sí, reiniciar</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Crear / editar participante -->
+  <dialog id="person-dialog" class="modal">
+    <form id="person-form" class="modal-body" autocomplete="off">
+      <h2 class="round-title" id="person-title">Nuevo participante</h2>
+      <label class="photo-pick" id="photo-pick">
+        <input id="person-photo" type="file" accept="image/*" class="sr-only">
+        <span class="photo-preview" id="photo-preview"><span class="photo-empty">📷<small>Elegir foto</small></span></span>
+        <span class="photo-edit" aria-hidden="true">✎</span>
+      </label>
+      <button id="photo-clear" class="btn btn-ghost btn-sm" type="button" hidden>Quitar foto</button>
+      <input id="person-name" class="form-input" type="text" maxlength="60" placeholder="Nombre" aria-label="Nombre" required>
+      <p id="person-msg" class="pin-msg" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="person-cancel" type="button" class="btn btn-ghost">Cancelar</button>
+        <button id="person-save" type="submit" class="btn btn-primary">Crear</button>
+      </div>
+      <button id="person-remove" type="button" class="btn btn-danger btn-sm w-full" hidden>Quitar del juego</button>
     </form>
   </dialog>
 

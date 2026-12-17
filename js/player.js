@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js'
 import {
-  fetchState, subscribe, renderResults, winners, colorFor, initials, escapeHtml, rpcError,
+  fetchState, subscribe, renderResults, winners, avatarHtml, escapeHtml, rpcError,
   syncClock, phaseOf, runCountdown, timerRing, paintTimer,
 } from './game.js'
 import { play, haptic, confetti, confettiFrom, splash, toast, animateNumber, pulseClass, mountSoundToggle } from './fx.js'
@@ -99,7 +99,7 @@ function renderWaiting() {
 
 function renderVoting() {
   const { round, people } = state
-  const key = `vote:${round.id}:${round.ends_at ?? ''}:${people.map(p => p.id + p.name).join(',')}`
+  const key = `vote:${round.id}:${round.ends_at ?? ''}:${people.map(p => p.id + p.name + p.photo_v).join(',')}`
   if (screen === key) { updateVoteCount(); return updateConfirm() }
   stopTips()
   screen = key
@@ -114,7 +114,7 @@ function renderVoting() {
     <div class="people-grid">
       ${people.map((p, i) => `
         <button class="person-btn" data-id="${p.id}" style="--i:${i}" type="button">
-          <span class="avatar" style="background:${colorFor(p.id)}">${escapeHtml(initials(p.name))}</span>
+          ${avatarHtml(p)}
           <span class="person-name">${escapeHtml(p.name)}</span>
           <span class="check" aria-hidden="true">✓</span>
         </button>`).join('')}
@@ -198,7 +198,7 @@ function closedHeader(myVote) {
       <div class="round-kicker">Ronda ${round.number} · ${top.length === 1 ? 'Ganador(a)' : 'Empate'}</div>
       <div class="trophy">🏆</div>
       <div class="winner-avatars">
-        ${top.map(w => `<span class="avatar avatar-xl" style="background:${colorFor(w.id)}">${escapeHtml(initials(w.name))}</span>`).join('')}
+        ${top.map(w => avatarHtml(w, 'avatar-xl')).join('')}
       </div>
       <h1 class="round-title winner-name">${title}</h1>
       <p class="round-sub">${sub}</p>

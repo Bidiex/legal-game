@@ -4,11 +4,12 @@ import { animateNumber, pulseClass, reduced } from './fx.js'
 
 export async function fetchState() {
   const [{ data: people, error: e1 }, { data: rounds, error: e2 }, { data: cfg, error: e3 }] = await Promise.all([
-    supabase.from('lg_people').select('id,name,sort').eq('active', true).order('sort'),
+    supabase.from('lg_people').select('id,name,sort,photo_v').eq('active', true).order('sort').order('id'),
     supabase.from('lg_rounds').select('*').order('id', { ascending: false }).limit(1),
     supabase.from('lg_settings').select('round_seconds,game_active').eq('id', 1).maybeSingle(),
   ])
   if (e1 || e2 || e3) throw e1 || e2 || e3
+  await attachPhotos(people)
   const settings = { round_seconds: cfg?.round_seconds ?? 0, game_active: !!cfg?.game_active }
   const round = settings.game_active ? (rounds?.[0] ?? null) : null
   let votes = []
@@ -19,6 +20,21 @@ export async function fetchState() {
     votes = data
   }
   return { people, round, votes, settings }
+}
+
+// Las fotos pesan: se descargan solo cuando cambian (photo_v) y quedan en caché.
+const photoCache = new Map() // id -> { v, photo }
+async function attachPhotos(people) {
+  const stale = people.filter(p => p.photo_v > 0 && photoCache.get(p.id)?.v !== p.photo_v)
+  if (stale.length) {
+    const { data, error } = await supabase.from('lg_people').select('id,photo,photo_v').in('id', stale.map(p => p.id))
+    if (error) throw error
+    for (const r of data) photoCache.set(r.id, { v: r.photo_v, photo: r.photo })
+  }
+  for (const p of people) {
+    const c = photoCache.get(p.id)
+    p.photo = p.photo_v > 0 && c?.v === p.photo_v ? c.photo : null
+  }
 }
 
 // ── Reloj sincronizado con el servidor ──
@@ -134,6 +150,22 @@ export function initials(name) {
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 }
 
+// Avatar redondo: la foto si hay, si no las iniciales sobre un color.
+export function avatarHtml(p, cls = '') {
+  const inner = p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" decoding="async">` : escapeHtml(initials(p.name))
+  return `<span class="avatar ${cls}${p.photo ? ' has-photo' : ''}" style="background:${colorFor(p.id)}">${inner}</span>`
+}
+export function paintAvatar(el, p) {
+  el.classList.toggle('has-photo', !!p.photo)
+  if (p.photo) {
+    let img = el.querySelector('img')
+    if (!img) { el.textContent = ''; img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; el.appendChild(img) }
+    if (img.getAttribute('src') !== p.photo) img.src = p.photo
+  } else if (el.querySelector('img') || el.textContent !== initials(p.name)) {
+    el.textContent = initials(p.name)
+  }
+}
+
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 }
@@ -171,7 +203,7 @@ export function renderResults(container, people, votes, { highlightId } = {}) {
       el.querySelector('.avatar').style.background = colorFor(r.id)
       el.querySelector('.result-fill').style.background = colorFor(r.id)
     }
-    el.querySelector('.avatar').textContent = initials(r.name)
+    paintAvatar(el.querySelector('.avatar'), r)
     el.querySelector('.nm').textContent = r.name
     el.querySelector('.result-rank').textContent = r.count ? `#${i + 1}` : '–'
     el.querySelector('.pct').textContent = `${r.pct}%`
@@ -211,5 +243,8 @@ export function rpcError(err) {
   if (m.includes('pin_invalido')) return 'PIN incorrecto.'
   if (m.includes('juego_cerrado')) return 'El juego está cerrado.'
   if (m.includes('tiempo_invalido')) return 'Ese tiempo no es válido.'
+  if (m.includes('nombre_repetido')) return 'Ya hay un participante con ese nombre.'
+  if (m.includes('nombre_invalido')) return 'Escribe un nombre (máximo 60 caracteres).'
+  if (m.includes('lg_people_photo_chk')) return 'Esa foto no se pudo guardar. Prueba con otra.'
   return 'Algo salió mal. Intenta de nuevo.'
 }
