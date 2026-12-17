@@ -130,7 +130,7 @@ export function confettiFrom(el, opts = {}) {
 }
 
 // ── Splash a pantalla completa (ronda nueva, etc.) ──
-export function splash({ kicker = '', title, sub = '', ms = 1700 }) {
+export function splash({ kicker = '', title, sub = '', ms }) {
   const el = document.createElement('div')
   el.className = 'splash'
   el.innerHTML = `<div class="splash-inner">
@@ -146,7 +146,7 @@ export function splash({ kicker = '', title, sub = '', ms = 1700 }) {
   return new Promise(res => setTimeout(() => {
     el.classList.add('is-leaving')
     setTimeout(() => { el.remove(); res() }, 350)
-  }, reduced ? 900 : ms))
+  }, ms ?? (reduced ? 900 : 1700)))
 }
 
 // ── Toasts ──

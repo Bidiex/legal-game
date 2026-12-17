@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js'
 import {
   fetchState, subscribe, renderResults, winners, avatarHtml, escapeHtml, rpcError,
-  syncClock, phaseOf, runCountdown, timerRing, paintTimer,
+  syncClock, phaseOf, runCountdown, timerRing, paintTimer, introMs,
 } from './game.js'
 import { play, haptic, confetti, confettiFrom, splash, toast, animateNumber, pulseClass, mountSoundToggle } from './fx.js'
 
@@ -272,7 +272,8 @@ async function render() {
       play('round')
       haptic([60, 40, 60])
       const sub = round.duration_s ? `Tienes ${round.duration_s} segundos ⏱️` : 'Escucha la pregunta 🎙️'
-      await splash({ kicker: '¡Atención!', title: `Ronda ${round.number}`, sub })
+      // La pantalla dura lo que falta de intro: al quitarse, el reloj arranca completo.
+      await splash({ kicker: '¡Atención!', title: `Ronda ${round.number}`, sub, ms: round.starts_at ? Math.max(1200, introMs(round) - 350) : 1700 })
       busy = false
     }
   } else if (round && ph !== lastPhase) {

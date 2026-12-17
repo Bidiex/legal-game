@@ -50,9 +50,17 @@ export async function syncClock() {
 export const serverNow = () => Date.now() + clockOffset
 
 // Milisegundos que le quedan a la ronda; null si no tiene tiempo límite.
+// Durante la intro (antes de starts_at) se queda fijo en la duración completa.
 export function remainingMs(round) {
   if (!round?.ends_at || round.status !== 'open') return null
-  return new Date(round.ends_at).getTime() - serverNow()
+  const ms = new Date(round.ends_at).getTime() - serverNow()
+  return round.duration_s ? Math.min(ms, round.duration_s * 1000) : ms
+}
+
+// Milisegundos que faltan para que arranque la cuenta regresiva (0 si ya arrancó).
+export function introMs(round) {
+  if (!round?.starts_at || round.status !== 'open') return 0
+  return Math.max(0, new Date(round.starts_at).getTime() - serverNow())
 }
 
 // Fase efectiva: 'none' | 'open' | 'closed'. Una ronda con el tiempo vencido

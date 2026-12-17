@@ -428,3 +428,45 @@ grant execute on function public.lg_admin_add_person(text, text, text)          
 grant execute on function public.lg_admin_update_person(text, bigint, text, text, boolean) to anon, authenticated;
 grant execute on function public.lg_admin_remove_person(text, bigint)                      to anon, authenticated;
 grant execute on function public.lg_admin_move_person(text, bigint, int)                   to anon, authenticated;
+
+-- =============================================
+-- Intro de ronda: la pantalla "¡Ronda N!" no le quita tiempo a la votación.
+-- La cuenta regresiva arranca en starts_at (unos segundos después de abrir la
+-- ronda); ends_at = starts_at + duración. Ejecutar después de todo lo de arriba.
+-- =============================================
+alter table public.lg_rounds add column if not exists starts_at timestamptz;
+
+create or replace function public.lg_admin_new_round(p_pin text, p_seconds int default null)
+returns public.lg_rounds language plpgsql security definer
+set search_path = public, extensions as $$
+declare r lg_rounds; s int; intro interval := interval '4 seconds';
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  s := coalesce(p_seconds, (select round_seconds from lg_settings where id = 1), 0);
+  update lg_rounds set status = 'closed', closed_at = now() where status = 'open';
+  insert into lg_rounds (number, starts_at, ends_at, duration_s)
+    values ((select coalesce(max(number), 0) + 1 from lg_rounds),
+            case when s > 0 then now() + intro end,
+            case when s > 0 then now() + intro + make_interval(secs => s) end,
+            nullif(s, 0))
+    returning * into r;
+  return r;
+end $$;
+
+-- Reabrir no muestra la intro: el tiempo corre de inmediato.
+create or replace function public.lg_admin_reopen_round(p_pin text, p_seconds int default null)
+returns void language plpgsql security definer
+set search_path = public, extensions as $$
+declare s int;
+begin
+  if not lg_pin_ok(p_pin) then raise exception 'pin_invalido'; end if;
+  s := coalesce(p_seconds, (select round_seconds from lg_settings where id = 1), 0);
+  update lg_rounds set status = 'open', closed_at = null,
+         starts_at = case when s > 0 then now() end,
+         ends_at = case when s > 0 then now() + make_interval(secs => s) end,
+         duration_s = nullif(s, 0)
+   where id = (select id from lg_rounds order by id desc limit 1);
+end $$;
+
+grant execute on function public.lg_admin_new_round(text, int)    to anon, authenticated;
+grant execute on function public.lg_admin_reopen_round(text, int) to anon, authenticated;
